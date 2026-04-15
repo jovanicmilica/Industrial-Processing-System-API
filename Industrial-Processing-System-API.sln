@@ -1,0 +1,25 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.36221.1 d17.14
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Industrial-Processing-System-API", "Industrial-Processing-System-API.csproj", "{DE72F92D-0148-EEB4-808A-6C832C0DAEDE}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{DE72F92D-0148-EEB4-808A-6C832C0DAEDE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DE72F92D-0148-EEB4-808A-6C832C0DAEDE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DE72F92D-0148-EEB4-808A-6C832C0DAEDE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DE72F92D-0148-EEB4-808A-6C832C0DAEDE}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {340AFD69-B7B0-40DE-99EF-CE4AB6713EE5}
+	EndGlobalSection
+EndGlobal
