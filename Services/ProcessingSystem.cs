@@ -72,7 +72,8 @@ namespace Industrial_Processing_System_API.Services
                     if (_queue.Count > 0)
                     {
                         job = _queue.Dequeue();
-                        _handles.Remove(job.Id, out tcs);
+                        _handles.TryGetValue(job.Id, out tcs);
+                        _handles.Remove(job.Id);
                     }
                 }
 
@@ -82,26 +83,46 @@ namespace Industrial_Processing_System_API.Services
                     continue;
                 }
 
-                int result = 0;
+                int result = -1;
+                bool success = false;
 
-                try
+                for (int attempt = 1; attempt <= 3; attempt++)
                 {
-                    result = job.Type switch
+                    try
                     {
-                        JobType.Prime => await ProcessPrimeJob(job.Payload),
-                        JobType.IO => await ProcessIOJob(job.Payload),
-                        _ => -1
-                    };
+                        var task = job.Type switch
+                        {
+                            JobType.Prime => ProcessPrimeJob(job.Payload),
+                            JobType.IO => ProcessIOJob(job.Payload),
+                            _ => Task.FromResult(-1)
+                        };
+
+                        var completed = await Task.WhenAny(task, Task.Delay(2000, token));
+
+                        if (completed != task)
+                            throw new TimeoutException("Job timeout");
+
+                        result = await task;
+                        success = true;
+                        break;
+                    }
+                    catch
+                    {
+                        if (attempt == 3)
+                        {
+                            LogAbort(job.Id);
+                            result = -1;
+                        }
+                    }
                 }
-                catch (Exception)
-                {
-                    result = -1;
-                }
-                finally
-                {
-                    tcs?.SetResult(result);
-                }
+
+                tcs?.SetResult(result);
             }
+        }
+
+        private void LogAbort(Guid jobId)
+        {
+            File.AppendAllText("log.txt", $"{DateTime.Now} ABORT {jobId}{Environment.NewLine}");
         }
 
         private Task<int> ProcessPrimeJob(string payload)
