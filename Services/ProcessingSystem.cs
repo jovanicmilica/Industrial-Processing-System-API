@@ -13,13 +13,13 @@ namespace Industrial_Processing_System_API.Services
         private readonly object _lock = new object();
         private readonly PriorityQueue<Job, int> _queue = new();  // red poslova  
         private readonly Dictionary<Guid, TaskCompletionSource<int>> _handles = new();  // Job Id - Task rezultat
-        private readonly Dictionary<Guid, Job> _jobs = new(); // cuva poslove po id-u za get job
+        private readonly Dictionary<Guid, Job> _jobs = new(); // cuva poslove po id-u za GetJob
         private readonly HashSet<Guid> _seenJobs = new();   // za provjeru duplikata
 
         private readonly int _maxQueueSize;
         private readonly int _workerCount;
         private readonly List<Task> _workers;
-        private readonly CancellationTokenSource _cts = new(); // za gasenje sistema
+        private readonly CancellationTokenSource _cts = new(); // za kontrolu zatvaranja workera
 
         // eventovi za obavjestavanje o poslovima koji su zavrseni ili su imali problem
         public event Action<Guid, int>? JobCompleted;
@@ -31,16 +31,18 @@ namespace Industrial_Processing_System_API.Services
         private readonly Timer _reportTimer;
         private int _reportIndex = 0;
 
+        private static readonly object _logLock = new();
+
         public ProcessingSystem(int workerCount, int maxQueueSize)
         {
             _workerCount = workerCount;
             _maxQueueSize = maxQueueSize;
             _workers = new List<Task>();
 
-            // pokrecemo workere koji ce obradjivati poslove iz reda
+            // kreiranje workera i pokretanje procesa obrade poslova
             for (int i = 0; i < _workerCount; i++)
             {
-                _workers.Add(Task.Run(() => ProcessJobsAsync(_cts.Token)));
+                _workers.Add(Task.Run(() => ProcessJobsAsync(_cts.Token))); // worker dobija CancellationToken da zna kada treba da se zaustavi
             }
 
             // timer svaki minut generise izvjestaj o zavrsenim poslovima
@@ -56,10 +58,10 @@ namespace Industrial_Processing_System_API.Services
         {
             lock (_lock)
             {
-                if (_seenJobs.Contains(job.Id))
+                if (_seenJobs.Contains(job.Id))     
                     throw new InvalidOperationException("Job already submitted");
 
-                if (_queue.Count >= _maxQueueSize)
+                if (_queue.Count >= _maxQueueSize) 
                     throw new InvalidOperationException("Queue is full");
 
                 _seenJobs.Add(job.Id);
@@ -98,6 +100,7 @@ namespace Industrial_Processing_System_API.Services
                     continue;
                 }
 
+                // mjerenje vremena obrade jednog posla
                 var sw = System.Diagnostics.Stopwatch.StartNew();
 
                 int result = -1;
@@ -216,10 +219,13 @@ namespace Industrial_Processing_System_API.Services
 
         private void LogAbort(Guid jobId)
         {
-            File.AppendAllText(
-                "log.txt",
-                $"{DateTime.Now} ABORT {jobId}{Environment.NewLine}"
-            );
+            lock (_logLock)
+            {
+                File.AppendAllText(
+                    "log.txt",
+                    $"{DateTime.Now} ABORT {jobId}{Environment.NewLine}"
+                );
+            }
         }
 
         private Task<int> ProcessPrimeJob(string payload)
@@ -234,7 +240,7 @@ namespace Industrial_Processing_System_API.Services
 
             return Task.Run(() =>
             {
-                var range = maxNumber / threadCount;
+                var range = maxNumber / threadCount;    // dijelimo posao na jednake dijelove za svaki thread
                 var tasks = new List<Task<int>>();
 
                 for (int i = 0; i < threadCount; i++)
@@ -245,7 +251,8 @@ namespace Industrial_Processing_System_API.Services
                     tasks.Add(Task.Run(() => CountPrimesInRange(start, end)));
                 }
 
-                Task.WaitAll(tasks.ToArray());
+                // cekamo da svi threadovi zavrse i sabiramo rezultate
+                Task.WaitAll(tasks.ToArray());  
                 return tasks.Sum(t => t.Result);
             });
         }
