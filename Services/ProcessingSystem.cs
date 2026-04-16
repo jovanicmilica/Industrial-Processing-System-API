@@ -31,6 +31,8 @@ namespace Industrial_Processing_System_API.Services
         private readonly Timer _reportTimer;
         private int _reportIndex = 0;
 
+        private static readonly object _logLock = new();
+
         public ProcessingSystem(int workerCount, int maxQueueSize)
         {
             _workerCount = workerCount;
@@ -216,10 +218,13 @@ namespace Industrial_Processing_System_API.Services
 
         private void LogAbort(Guid jobId)
         {
-            File.AppendAllText(
-                "log.txt",
-                $"{DateTime.Now} ABORT {jobId}{Environment.NewLine}"
-            );
+            lock (_logLock)
+            {
+                File.AppendAllText(
+                    "log.txt",
+                    $"{DateTime.Now} ABORT {jobId}{Environment.NewLine}"
+                );
+            }
         }
 
         private Task<int> ProcessPrimeJob(string payload)
